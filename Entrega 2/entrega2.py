@@ -73,6 +73,8 @@ class Pieza:
     """Pieza de ajedrez genérica."""
 
     def __init__(self, color: str, símbolo: str, nombre: str) -> None:
+        """Inicializa una pieza con su color, símbolo y nombre."""
+
         self.color: str = color
         self.simbolo: str = símbolo
         self.nombre: str = nombre
@@ -581,6 +583,46 @@ class Tablero:
         return False
 
 
+    def tablas_falta_material(self) -> bool:
+        """Comprueba si queda material suficiente para dar jaque mate."""
+
+        piezas_restantes: list[Pieza] = []
+        colores_casillas_alfiles: list[int] = []
+
+        #Se recorren todas las casillas del tablero.
+        for fila in range(TAMANO_TABLERO):
+            for columna in range(TAMANO_TABLERO):
+
+                pieza: Pieza | None = self.casillas[fila][columna]
+
+                #Se guardan las piezas restantes, sin contar los reyes.
+                if pieza is not None and pieza.nombre != "rey":
+                    piezas_restantes.append(pieza)
+
+                    #Se identifica el color de la casilla de cada alfil.
+                    if pieza.nombre == "alfil":
+                        color_casilla: int = (fila + columna) % 2
+                        colores_casillas_alfiles.append(color_casilla)
+
+        #CASO 1: rey contra rey.
+        if len(piezas_restantes) == 0:
+            return True
+
+        #CASO 2: rey y alfil o rey y caballo contra rey.
+        if len(piezas_restantes) == 1:
+            if piezas_restantes[0].nombre in ("alfil", "caballo"):
+                return True
+
+        #CASO 3: solo quedan reyes y alfiles
+        #situados en casillas del mismo color.
+        if len(colores_casillas_alfiles) == len(piezas_restantes):
+            if len(set(colores_casillas_alfiles)) == 1:
+                return True
+
+        #En los demás casos no se declaran tablas por este método.
+        return False
+
+
 # __________ Partida: funciones __________
 
 
@@ -605,7 +647,7 @@ def cargar_historial(ruta: str) -> list[str]:
             for linea in fichero:
                 movimiento: str = linea.strip()
                 if movimiento != "":
-                    movimientos = movimientos + [movimiento]
+                    movimientos.append(movimiento)  #append() añade directamente el movimiento a la lista existente.
 
     return movimientos
 
@@ -660,7 +702,7 @@ def reconstruir_tablero(tablero: Tablero, movimientos: list[str]) -> str:
         tablero.mover_pieza(origen, destino)
 
         #No puede haber movimientos posteriores a una posición final.
-        if not tablero.tiene_movimientos_validos(color_siguiente):
+        if (not tablero.tiene_movimientos_validos(color_siguiente) or tablero.falta_material()):
             if indice != len(movimientos) - 1:
                 return "invalida"
             return "terminada"
@@ -750,6 +792,11 @@ def comprobar_estado_partida(tablero: Tablero, color: str) -> bool:
         print("La partida termina en tablas.")
         return True
 
+    #Tablas por falta de material.
+    if tablero.tablas_falta_material():
+        print("La partida termina en tablas por falta de material.")
+        return True
+
     return False    #Si hay movimientos disponibles, la partida todavía no ha terminado.
 
 
@@ -772,7 +819,7 @@ def jugar_partida() -> None:
     if os.path.exists("partida.txt"):
         opcion: str = input("¿Quieres cargar una partida guardada? (s/n): ").strip().lower()
     
-        if opcion == "s" or opcion == "si" or opcion == "sí":
+        if opcion == "s":
             historial = cargar_historial("partida.txt")                      #Se leen los movimientos guardados y se reproducen en orden.
             resultado_carga: str = reconstruir_tablero(tablero, historial)
 
