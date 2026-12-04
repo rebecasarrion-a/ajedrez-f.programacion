@@ -11,6 +11,9 @@ Retos opcionales implementados:
 - Coronación por elección (se guarda en coronaciones.txt).
 """
 
+import os       #Permite comprobar si existe el archivo de una partida guardada.
+import csv      #Permite exportar el historial de movimientos a un archivo CSV.
+
 # __________ Constantes del tablero __________
 
 TAMANO_TABLERO: int = 8             #El tablero tiene 8 filas y 8 columnas.
@@ -95,6 +98,9 @@ class Torre(Pieza):
     def es_movimiento_valido(self, tablero: "Tablero", origen: tuple[int, int], destino: tuple[int, int]) -> bool:
         """Siempre que el desplazamiento sea en línea recta y no haya piezas en el camino."""
 
+        if origen == destino:       #Aunque validar_movimiento ya contempla este caso, se aplica individualmente a cada pieza para pruebas de movimiento pieza a pieza.
+            return False
+
         if origen[0] != destino[0] and origen[1] != destino[1]:     #No puede cambiar de fila y columna a la vez.
             return False
         
@@ -106,22 +112,25 @@ class Caballo(Pieza):
     def es_movimiento_valido(self, tablero: "Tablero", origen: tuple[int, int], destino: tuple[int, int]) -> bool:
         """Siempre que el desplazamiento tenga forma de L."""
 
+        if origen == destino:
+            return False
+
         #abs() permite medir el desplazamiento sin importar el sentido de este.
         diferencia_filas: int = abs(destino[0] - origen[0])
         diferencia_columnas: int = abs(destino[1] - origen[1])
 
         #Las dos combinaciones posibles forman la L del caballo.
-        if not ((diferencia_filas == 2 and diferencia_columnas == 1) or
-                (diferencia_filas == 1 and diferencia_columnas == 2)):
-            return False
-        
-        return True
+        return ((diferencia_filas == 2 and diferencia_columnas == 1) or
+                (diferencia_filas == 1 and diferencia_columnas == 2))
 
 class Alfil(Pieza):
     """Se mueve en diagonal."""
 
     def es_movimiento_valido(self, tablero: "Tablero", origen: tuple[int, int], destino: tuple[int, int]) -> bool:
         """Siempre que el desplazamiento sea en diagonal y no hay piezas en el camino."""
+
+        if origen == destino:
+            return False
 
         #En una diagonal se avanza el mismo número de filas que de columnas.
         if abs(destino[0] - origen[0]) != abs(destino[1] - origen[1]):     #abs() compara distancias sin importar el sentido.
@@ -134,6 +143,9 @@ class Dama(Pieza):
 
     def es_movimiento_valido(self, tablero: "Tablero", origen: tuple[int, int], destino: tuple[int, int]) -> bool:
         """Siempre que el desplazamiento sea recto o diagonal y que no haya piezas en el camino."""
+
+        if origen == destino:
+            return False
 
         #Definición de los movimientos permitidos:
         movimiento_recto: bool = (origen[0] == destino[0] or origen[1] == destino[1])
@@ -149,6 +161,9 @@ class Rey(Pieza):
 
     def es_movimiento_valido(self, tablero: "Tablero", origen: tuple[int, int], destino: tuple[int, int]) -> bool:
         """Siempre que se desplace una sola casilla."""
+
+        if origen == destino:
+            return False
 
         if abs(destino[0] - origen[0]) > 1 or abs(destino[1] - origen[1]) > 1:
             return False
@@ -174,18 +189,13 @@ class Peon(Pieza):
         diferencia_filas: int = destino[0] - origen[0]
         diferencia_columnas: int = abs(destino[1] - origen[1])
 
-        fila_destino_tablero: int = TAMANO_TABLERO - 1 - destino[0]     #Conversión de la fila al índice de la matriz (fila 8 arriba, fila 1 abajo).
-
         #Consulta de pieza en la casilla de destino.
-        pieza_destino: Pieza | None = tablero.casillas[fila_destino_tablero][destino[1]]
+        pieza_destino: Pieza | None = tablero.obtener_pieza(destino)
 
         # __ CASO GENERAL: avanzar una casilla hacia delante (con destino vacío) __
         
         if diferencia_filas == direccion and diferencia_columnas == 0:
-            if pieza_destino is None:
-                return True
-            else:
-                return False
+            return pieza_destino is None    #Si la casilla está vacía devuelve True, si no lo está, devuelve False.
 
         # __ CASO PRIMER MOVIMIENTO: avanzar dos casillas hacia delante (con destino vacío) __
         
@@ -194,26 +204,51 @@ class Peon(Pieza):
                 return False
 
             # _ Casilla intermedia: posición y consulta _
-            fila_intermedia: int = origen[0] + direccion
-            fila_intermedia_tablero: int = TAMANO_TABLERO - 1 - fila_intermedia
+            casilla_intermedia: tuple[int, int] = (origen[0] + direccion, origen[1])
 
-            pieza_intermedia: Pieza | None = tablero.casillas[fila_intermedia_tablero][origen[1]]
+            pieza_intermedia: Pieza | None = tablero.obtener_pieza(casilla_intermedia)
 
-            if pieza_intermedia is None and pieza_destino is None:      #Las dos casillas deben estar vacías para avanzar.
-                return True
-            else:
-                return False
+            return pieza_intermedia is None and pieza_destino is None      #Las dos casillas deben estar vacías para avanzar.
 
         # __ CASO CAPTURA: solo puede capturar al rival en diagonal __
         
-        if diferencia_filas == direccion and diferencia_columnas == 1:      
-            if pieza_destino is not None and pieza_destino.color != self.color:   #Solo se permite capturar a una pieza del color rival.
-                return True
-            else:
-                return False
+        if diferencia_filas == direccion and diferencia_columnas == 1:
+            return pieza_destino is not None and pieza_destino.color != self.color  #Solo se permite capturar a una pieza del color rival.
 
         #Cualquier otro desplazamiento queda descartado.
         return False
+
+
+def crear_pieza(color: str, nombre: str) -> Pieza:
+    """Crea una pieza del tipo y color indicados."""
+
+    #Según el nombre recibido, se crea un objeto de la subclase correspondiente.
+    #El símbolo Unicode se selecciona dependiendo del color de la pieza.
+    if nombre == "torre":
+        return Torre(color, "♖" if color == "blanca" else "♜", nombre)
+    if nombre == "caballo":
+        return Caballo(color, "♘" if color == "blanca" else "♞", nombre)
+    if nombre == "alfil":
+        return Alfil(color, "♗" if color == "blanca" else "♝", nombre)
+    if nombre == "dama":
+        return Dama(color, "♕" if color == "blanca" else "♛", nombre)
+    if nombre == "rey":
+        return Rey(color, "♔" if color == "blanca" else "♚", nombre)
+
+    #Si no corresponde a ninguno de los tipos anteriores, se crea un peón del color indicado.
+    return Peon(color, "♙" if color == "blanca" else "♟", "peón")
+
+
+def es_coronacion(pieza: Pieza | None, destino: tuple[int, int]) -> bool:
+    """Comprueba si un peón alcanza la última fila de su color."""
+
+    #Si no hay ninguna pieza o la pieza no es un peón, se descarta.
+    if pieza is None or pieza.nombre != "peón":
+        return False
+
+    #Las blancas coronan al alcanzar la fila 8 (coordenada interna 7) y las negras la fila 1 (coordenada interna 0).
+    return ((pieza.color == "blanca" and destino[0] == TAMANO_TABLERO - 1)
+            or (pieza.color == "negra" and destino[0] == 0))
 
 
 # __________ Tablero __________
@@ -235,57 +270,30 @@ class Tablero:
     def colocar_posicion_inicial(self) -> None:
         """Coloca todas las piezas en sus posiciones iniciales."""
 
-        piezas_blancas: list[tuple[str, str]] = [
-            ("torre", "♖"), ("caballo", "♘"), ("alfil", "♗"), ("dama", "♕"),
-            ("rey", "♔"), ("alfil", "♗"), ("caballo", "♘"), ("torre", "♖")
-        ]
-
-        piezas_negras: list[tuple[str, str]] = [
-            ("torre", "♜"), ("caballo", "♞"), ("alfil", "♝"), ("dama", "♛"),
-            ("rey", "♚"), ("alfil", "♝"), ("caballo", "♞"), ("torre", "♜")
-        ]
-
-        #Variables que guardan el nombre y el símbolo de cada pieza al recorrer las listas.
-        nombre: str
-        simbolo: str
-
-        #Piezas negras en primera fila.
-        for columna in range(TAMANO_TABLERO):
-            nombre, simbolo = piezas_negras[columna]
-
-            if nombre == "torre":
-                self.casillas[0][columna] = Torre("negra", simbolo, nombre)
-            elif nombre == "caballo":
-                self.casillas[0][columna] = Caballo("negra", simbolo, nombre)
-            elif nombre == "alfil":
-                self.casillas[0][columna] = Alfil("negra", simbolo, nombre)
-            elif nombre == "dama":
-                self.casillas[0][columna] = Dama("negra", simbolo, nombre)
-            elif nombre == "rey":
-                self.casillas[0][columna] = Rey("negra", simbolo, nombre)
+        #Se guardan los nombres de las piezas principales en el orden (columnas a-h) en el que aparecen en el tablero.
+        nombres: list[str] = ["torre", "caballo", "alfil", "dama", "rey", "alfil", "caballo", "torre"]
         
-        #Peones negros en segunda fila.
-        for columna in range(TAMANO_TABLERO):
-            self.casillas[1][columna] = Peon("negra", "♟", "peón")
+        for columna in range(TAMANO_TABLERO):         #Se recorren las columnas del tablero.
+        #En cada vuelta del bucle se colocan las piezas correspondientes a esa columna.
 
-        #Peones blancos en séptima fila
-        for columna in range(TAMANO_TABLERO):
-            self.casillas[6][columna] = Peon("blanca", "♙", "peón")
+            #Piezas principales negras en la primera fila de la matriz (fila 8 del tablero).
+            self.casillas[0][columna] = crear_pieza("negra", nombres[columna])
 
-        #Piezas blancas en octava fila
-        for columna in range(TAMANO_TABLERO):
-            nombre, simbolo = piezas_blancas[columna]
+            #Peones negros en la segunda fila de la matriz (fila 7 del tablero).
+            self.casillas[1][columna] = crear_pieza("negra", "peón")
 
-            if nombre == "torre":
-                self.casillas[7][columna] = Torre("blanca", simbolo, nombre)
-            elif nombre == "caballo":
-                self.casillas[7][columna] = Caballo("blanca", simbolo, nombre)
-            elif nombre == "alfil":
-                self.casillas[7][columna] = Alfil("blanca", simbolo, nombre)
-            elif nombre == "dama":
-                self.casillas[7][columna] = Dama("blanca", simbolo, nombre)
-            elif nombre == "rey":
-                self.casillas[7][columna] = Rey("blanca", simbolo, nombre)
+            #Peones blancos en la séptima fila de la matriz (fila 2 del tablero).
+            self.casillas[6][columna] = crear_pieza("blanca", "peón")
+
+            #Piezas principales blancas en la octava fila de la matriz (fila 1 del tablero).
+            self.casillas[7][columna] = crear_pieza("blanca", nombres[columna])
+
+
+    def obtener_pieza(self, casilla: tuple[int, int]) -> Pieza | None:
+        """Devuelve la pieza situada en una casilla, o None si está vacía."""
+
+        #Se accede a la casilla de la matriz y se devuelve su contenido.
+        return self.casillas[TAMANO_TABLERO - 1 - casilla[0]][casilla[1]]
 
 
     def imprimir_tablero(self) -> None:
@@ -310,9 +318,9 @@ class Tablero:
 
 
     def mover_pieza(self, origen: tuple[int, int], destino: tuple[int, int], eleccion: str = "dama") -> bool:
-        """Mueve una pieza desde la casilla de origen hasta la casilla de destino y gestiona la coronación del peón."""
+        """Aplica un movimiento ya validado, gestiona la captura y la coronación."""
 
-        #Se separa las coordenadas para acceder a las casillas de la matriz.
+        #Se separan las coordenadas para acceder a las casillas de la matriz.
         fila_origen: int = origen[0]
         columna_origen: int = origen[1]
 
@@ -323,15 +331,17 @@ class Tablero:
         fila_origen_tablero: int = TAMANO_TABLERO - 1 - fila_origen
         fila_destino_tablero: int = TAMANO_TABLERO - 1 - fila_destino
 
-    #El movimiento no se realiza cuando:
-       
-       #El origen y el destino son los mismos.
+        #Si el origen y el destino son los mismos, el movimiento no es válido.
         if origen == destino:
             return False
-
-        #La casilla de origen está vacía.
+        
+        #La casilla de origen está vacía, el movimiento no es válido.
         pieza: Pieza | None = self.casillas[fila_origen_tablero][columna_origen]    #Se consulta qué pieza ocupa la casilla de origen.
         if pieza is None:
+            return False
+
+        #Si el movimiento es una coronación, la elección de la pieza debe ser una de las cuatro permitidas.
+        if es_coronacion(pieza, destino) and eleccion not in ("dama", "torre", "alfil", "caballo"):
             return False
 
         #Una vez superadas estas comprobaciones, se actualizan las casillas.
@@ -340,38 +350,19 @@ class Tablero:
 
         # _____ Coronación del peón _____
 
-        #Se comprueba si un peón ha alcanzado la última fila de su color.
-        if pieza.nombre == "peón":
+        if es_coronacion(pieza, destino):                                                               #Se comprueba si un peón ha alcanzado la última fila de su color.
+            self.casillas[fila_destino_tablero][columna_destino] = crear_pieza(pieza.color, eleccion)   #Se sustituye el peón por la nueva pieza elegida del mismo color.
+            print("¡El peón ha coronado a " + eleccion + "!")                                           #Se informa al jugador de la pieza en la que ha coronado el peón.
 
-            if (pieza.color == "blanca" and destino[0] == 7) or (pieza.color == "negra" and destino[0] == 0):
-
-                #Se selecciona el símbolo correspondiente al color del peón.
-                if eleccion == "torre":
-                    simbolo: str = "♖" if pieza.color == "blanca" else "♜"
-                    nueva_pieza: Pieza = Torre(pieza.color, simbolo, "torre")
-
-                elif eleccion == "alfil":
-                    simbolo = "♗" if pieza.color == "blanca" else "♝"
-                    nueva_pieza = Alfil(pieza.color, simbolo, "alfil")
-
-                elif eleccion == "caballo":
-                    simbolo = "♘" if pieza.color == "blanca" else "♞"
-                    nueva_pieza = Caballo(pieza.color, simbolo, "caballo")
-
-                else:
-                    simbolo = "♕" if pieza.color == "blanca" else "♛"
-                    nueva_pieza = Dama(pieza.color, simbolo, "dama")
-
-                #Se sustituye el peón por la nueva pieza.
-                self.casillas[fila_destino_tablero][columna_destino] = nueva_pieza
-
-                print("¡El peón ha coronado a " + eleccion + "!")
-
-        return True
+        return True     #Se devuelve True porque el movimiento se ha realizado correctamente.
 
 
     def camino_libre(self, origen: tuple[int, int], destino: tuple[int, int]) -> bool:
         """Comprueba si las casillas situadas entre el origen y el destino están vacías."""
+
+        #Comprueban que el desplazamiento sea horizontal, vertical o diagonal antes de comenzar a recorrer las casillas intermedias.
+        if (origen[0] != destino[0] and origen[1] != destino[1] and abs(destino[0] - origen[0]) != abs(destino[1] - origen[1])):
+            return False
 
         #El valor de las diferencias entre filas indica que:
         diferencia_filas: int = destino[0] - origen[0]
@@ -396,13 +387,9 @@ class Tablero:
         columna_actual: int = origen[1] + paso_columna
 
         while (fila_actual, columna_actual) != destino:     #El bucle revisa solo las casillas intermedias: el destino puede contener una pieza rival.
-
-            fila_tablero: int = TAMANO_TABLERO - 1 - fila_actual    #Conversión de la fila al índice de la matriz.
-            
-            #Se consulta si la casilla intermedia está ocupada.
-            pieza: Pieza | None = self.casillas[fila_tablero][columna_actual]
+            pieza: Pieza | None = self.obtener_pieza((fila_actual, columna_actual))     #Se consulta si la casilla intermedia está ocupada.
             if pieza is not None:
-                return False             #Si hay una pieza, termina el método.
+                return False        #Si hay una pieza, termina el método.
 
             #Si está vacía, avanza a la siguiente.
             fila_actual = fila_actual + paso_fila           
@@ -415,7 +402,7 @@ class Tablero:
     def validar_movimiento(self, texto: str, color_turno: str) -> str:
         """Comprueba si un movimiento es válido para el jugador al que le corresponde el turno y explica el primer motivo de rechazo."""
 
-        #1. Comprobación del formato:
+        # 1. Comprobación del formato:
         movimiento: tuple[str, str] | None = procesar_movimiento(texto)
 
         if movimiento is None:
@@ -428,26 +415,22 @@ class Tablero:
         origen: tuple[int, int] = convertir_casilla(casilla_origen)
         destino: tuple[int, int] = convertir_casilla(casilla_destino)
 
-        #2. Comprobación de origen y destino iguales:
+        # 2. Comprobación de origen y destino iguales:
         if origen == destino:
             return "El origen y el destino son iguales. La pieza no se mueve."
 
-        #3. Comprobación de que hay una pieza en el origen:
-        fila_origen_tablero: int = TAMANO_TABLERO - 1 - origen[0]   #Conversión de la fila al índice de la matriz.
-
-        pieza_origen: Pieza | None = self.casillas[fila_origen_tablero][origen[1]]
+        # 3. Comprobación de que hay una pieza en el origen:
+        pieza_origen: Pieza | None = self.obtener_pieza(origen)     #Consulta de pieza en el origen.
 
         if pieza_origen is None:
             return "No hay ninguna pieza en la casilla de origen."
 
-        #4. Comprobación del color del turno:
+        # 4. Comprobación del color del turno:
         if pieza_origen.color != color_turno:                               #Solo se permite mover piezas del jugador en turno.
             return "No es tu turno, es el de las " + color_turno + "s."
 
-        #5. Comprobación de piezas que no se pueden capturar: del mismo color y rey.
-        fila_destino_tablero: int = TAMANO_TABLERO - 1 - destino[0]         #Conversión de la fila al índice de la matriz.
-
-        pieza_destino: Pieza | None = self.casillas[fila_destino_tablero][destino[1]]       #Consulta de pieza en el destino.
+        # 5. Comprobación de piezas que no se pueden capturar: del mismo color y rey.
+        pieza_destino: Pieza | None = self.obtener_pieza(destino)   #Consulta de pieza en el destino.
 
         if pieza_destino is not None:
             if pieza_destino.color == color_turno:      #Si hay una, no puede ser del mismo color de las piezas en turno.
@@ -455,15 +438,14 @@ class Tablero:
             if pieza_destino.nombre == "rey":           #Si hay una, no puede ser un rey (no se captura, es jaque mate y termina la partida).
                 return "No se puede capturar al rey."
 
-        #6. Comprobación de las reglas de cada tipo de pieza:
+        # 6. Comprobación de las reglas de cada tipo de pieza:
 
-        #Se llama al método correspondiente al tipo de pieza.
-        movimiento_permitido: bool = pieza_origen.es_movimiento_valido(self, origen, destino)
+        movimiento_permitido: bool = pieza_origen.es_movimiento_valido(self, origen, destino)    #Se llama al método correspondiente al tipo de pieza.
 
         if not movimiento_permitido:
             return "No es válido para esta pieza (" + pieza_origen.nombre + ")."
 
-        #7. Comprobación de no dejar al rey propio en jaque.
+        # 7. Comprobación de no dejar al rey propio en jaque.
 
         if self.deja_rey_en_jaque(origen, destino, color_turno):
             return "Ese movimiento deja a tu propio rey en jaque."
@@ -647,10 +629,6 @@ class Tablero:
 # __________ Partida: funciones __________
 
 
-import os       #Permite comprobar si existe el archivo de una partida guardada.
-import csv      #Permite exportar el historial de movimientos a un archivo CSV.
-
-
 def guardar_historial(movimientos: list[str], ruta: str) -> None:
     """Guarda la lista de movimientos en un fichero, uno por línea."""
 
@@ -676,6 +654,9 @@ def cargar_historial(ruta: str) -> list[str]:
 def guardar_coronaciones(coronaciones: dict[int, str], ruta: str) -> None:
     """Guarda el número de movimiento y la pieza elegida en cada coronación."""
 
+    #El diccionario contiene como clave el número del movimiento y como valor el nombre de la pieza elegida en la coronación.
+
+    #Se abre el archivo en modo escritura, sustituyendo su contenido anterior.
     with open(ruta, "w") as fichero:
         for numero in coronaciones:
             fichero.write(str(numero) + " " + coronaciones[numero] + "\n")
@@ -684,31 +665,40 @@ def guardar_coronaciones(coronaciones: dict[int, str], ruta: str) -> None:
 def cargar_coronaciones(ruta: str) -> dict[int, str] | None:
     """Recupera las coronaciones guardadas y comprueba su formato."""
 
+    #Se inicializa un diccionario vacío para almacenar las coronaciones recuperadas.
     coronaciones: dict[int, str] = {}
 
-    if os.path.exists(ruta):
+    if os.path.exists(ruta):                #Solo se intenta leer el archivo si existe.
         with open(ruta, "r") as fichero:
-            for linea in fichero:
-                partes: list[str] = linea.strip().lower().split()
+            for linea in fichero:                                       #Se lee cada línea del archivo por separado.
+                partes: list[str] = linea.strip().lower().split()       #Se eliminan los espacios sobrantes, se convierte el texto a minúsculas y se separa en sus dos partes.
 
-                if len(partes) != 2:
+            # _____ Validación de los datos guardados _____
+
+                if len(partes) != 2:     # 1. Cada línea debe contener exactamente dos partes.
                     return None
 
-                if not partes[0].isdigit():
-                    return None
+                #2. Se comprueba que la primera parte esté formada únicamente por dígitos.
+                #Se recorre cada carácter para comprobar que pertenece a los números del 0 al 9.
+                for caracter in partes[0]:
+                    if caracter not in "0123456789":
+                        return None
 
+                #Se obtienen los dos datos de la coronación.
                 numero: int = int(partes[0])
                 eleccion: str = partes[1]
 
+                # 3. Los movimientos se numeran desde 1 y no puede haber más de una coronación asociada al mismo movimiento.
                 if numero <= 0 or numero in coronaciones:
                     return None
 
-                if eleccion not in ("dama", "torre", "alfil", "caballo"):
+                if eleccion not in ("dama", "torre", "alfil", "caballo"):       # 4. La pieza elegida debe ser una de las cuatro permitidas.
                     return None
 
+                #Una vez superadas las comprobaciones, se añade la coronación al diccionario.
                 coronaciones[numero] = eleccion
 
-    return coronaciones
+    return coronaciones     #Se devuelve el diccionario con las coronaciones recuperadas.
 
 
 def exportar_historial_csv(movimientos: list[str], ruta: str) -> None:
@@ -765,32 +755,28 @@ def reconstruir_tablero(tablero: Tablero, movimientos: list[str], coronaciones: 
         destino: tuple[int, int] = convertir_casilla(casillas[1])
 
         #Se consulta la pieza que se va a mover.
-        pieza: Pieza | None = tablero.casillas[TAMANO_TABLERO - 1 - origen[0]][origen[1]]
+        pieza: Pieza | None = tablero.obtener_pieza(origen)
 
         #Se comprueba si el movimiento corresponde a una coronación.
-        es_coronacion: bool = False
-
-        if pieza is not None and pieza.nombre == "peón":
-            if (pieza.color == "blanca" and destino[0] == 7) or (pieza.color == "negra" and destino[0] == 0):
-                es_coronacion = True
-
-        #Por defecto, la coronación se realiza a dama.
+        corona: bool = es_coronacion(pieza, destino)
         eleccion: str = "dama"
         numero_movimiento: int = indice + 1
 
-        #Se recupera la pieza elegida si hay una coronación guardada.
-        if numero_movimiento in coronaciones:
+        #Si hay una elección registrada, el movimiento debe ser una coronación.
+        if not corona and numero_movimiento in coronaciones:
+            return "invalida"
 
-            #No puede haber una coronación en un movimiento que no corresponda a ella.
-            if not es_coronacion:
-                return "invalida"
-
-            eleccion = coronaciones[numero_movimiento]
+        #Si hay coronación, se recupera la elección guardada, si existe.
+        if corona:
+            if numero_movimiento in coronaciones:
+                eleccion = coronaciones[numero_movimiento]
 
             if eleccion not in ("dama", "torre", "alfil", "caballo"):
                 return "invalida"
 
-        tablero.mover_pieza(origen, destino, eleccion)    #Se aplica el movimiento respetando la elección original.
+        #Se conserva la notación normalizada también al recuperar el historial.
+        movimientos[indice] = casillas[0] + " " + casillas[1]
+        tablero.mover_pieza(origen, destino, eleccion)          #Se aplica el movimiento respetando la elección original.
 
         #No puede haber movimientos posteriores a una posición final.
         if (not tablero.tiene_movimientos_validos(color_siguiente) or tablero.tablas_falta_material()):
@@ -822,57 +808,65 @@ def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], c
     if orden == "exportar":
         return "exportar"
 
-    #Validación de movimiento introducido.
+    # _____ Validación de movimiento introducido _____
+
+    #Se comprueba el movimiento, teniendo en cuenta las reglas y el color del turno
     motivo: str = tablero.validar_movimiento(texto, color_turno)
 
+    #Si existe algún motivo de rechazo, se informa al jugador y se finaliza la función sin mover ninguna pieza.
+    #El jugador conservará su turno.
     if motivo != "":
         print()
-        print("Movimiento rechazado:", motivo)
+        print("Movimiento rechazado:", motivo)   #Si existe algún motivo de rechazo, se informa al jugador
         print()
         return "invalido"
 
     #Solo se continúa si la validación no ha encontrado errores.
-    movimiento: tuple[str, str] | None = procesar_movimiento(texto)
+    movimiento: tuple[str, str] | None = procesar_movimiento(texto)     #Se separan y normalizan las casillas.
+    
     if movimiento is None:
-        return "invalido"
+        return "invalido"       #Si no se ha podido procesar el movimiento, se devuelve "invalido".
 
+    #Se extraen las casillas de origen y destino de la tupla.
     casilla_origen: str = movimiento[0]
     casilla_destino: str = movimiento[1]
 
+    #Se convierten las casillas en coordenadas numéricas para poder trabajar con ellas dentro del tablero.
     origen: tuple[int, int] = convertir_casilla(casilla_origen)
     destino: tuple[int, int] = convertir_casilla(casilla_destino)
 
     # _____ Coronacion del peón _____
 
     #Se consulta la pieza que se va a mover.
-    pieza: Pieza | None = tablero.casillas[7 - origen[0]][origen[1]]
-
-    #Por defecto, la coronación se realiza a dama.
-    eleccion: str = "dama"
+    pieza: Pieza | None = tablero.obtener_pieza(origen)
+    eleccion: str = "dama"      #Se establece la dama como opción de coronación por defecto.
 
     #Se comprueba si el peón va a alcanzar su última fila.
-    if pieza is not None and pieza.nombre == "peón":
-        if (pieza.color == "blanca" and destino[0] == 7) or (pieza.color == "negra" and destino[0] == 0):
-            print()
-            print("¡Coronación del peón!")  #Se anuncia la coronación.
+    if es_coronacion(pieza, destino):
+        print()
+        print("¡Coronación del peón!")  #Se anuncia la coronación.
 
-            #Se pide una pieza hasta que la elección sea válida.
-            eleccion = input("Elige en qué pieza se convierte (dama, torre, alfil o caballo): ").strip().lower()
-            while eleccion not in ("dama", "torre", "alfil", "caballo"):
-                eleccion = input("Opción incorrecta. Vuelve a elegir: ").strip().lower()
+        #Se pide una pieza hasta que la elección sea válida.
+        eleccion = input("Elige en qué pieza se convierte (dama, torre, alfil o caballo): ").strip().lower()    #Se eliminan los espacios exteriores y se convierte la respuesta a minúsculas.
+        while eleccion not in ("dama", "torre", "alfil", "caballo"):
+            eleccion = input("Opción incorrecta. Vuelve a elegir: ").strip().lower()
 
-            #Se guarda la pieza elegida junto al número del movimiento.
-            numero_movimiento: int = len(historial) + 1
-            coronaciones[numero_movimiento] = eleccion
+        #Se suma 1 al número de movimientos que ya contiene el historial.
+        numero_movimiento: int = len(historial) + 1
+        
+        #Se guarda en el diccionario de coronaciones el número del movimiento como clave y la pieza elegida como value.
+        coronaciones[numero_movimiento] = eleccion      #Esto permitirá recuperar la misma pieza al cargar la partida.
+
+    # _____ Aplicación y almacenamiento del movimiento _____
 
     #Se realiza el movimiento con la pieza elegida.
     tablero.mover_pieza(origen, destino, eleccion)
 
-    historial.append(casilla_origen + " " + casilla_destino)
-    guardar_historial(historial, "partida.txt")
-    guardar_coronaciones(coronaciones, "coronaciones.txt")
+    historial.append(casilla_origen + " " + casilla_destino)    #Se añade el movimiento al final del historial.
+    guardar_historial(historial, "partida.txt")                 #Se guarda el historial actualizado en el archivo partida.txt.
+    guardar_coronaciones(coronaciones, "coronaciones.txt")      #Se guardan las elecciones de coronación en un archivo aparte.
 
-    print("Movimiento aplicado:", casilla_origen, "->", casilla_destino)
+    print("Movimiento aplicado:", casilla_origen, "->", casilla_destino)    #Se informa al jugador de que el movimiento se ha realizado.
 
     print()
     print("________________________________")
@@ -880,6 +874,7 @@ def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], c
 
     tablero.imprimir_tablero()  #Se imprime el tablero con la nueva posición.
 
+    #Se indica que el movimiento se ha realizado correctamente, lo que permite avanzar de turno si la partida continúa.
     return "valido"
 
 def comprobar_estado_partida(tablero: Tablero, color: str) -> bool:
@@ -889,17 +884,17 @@ def comprobar_estado_partida(tablero: Tablero, color: str) -> bool:
     en_jaque: bool = tablero.esta_en_jaque(color)
     tiene_movimientos: bool = tablero.tiene_movimientos_validos(color)
 
-    if en_jaque:                                            #Rey atacado:
-        if not tiene_movimientos:                           #- Sin movimientos: jaque mate; gana el rival.
+    if en_jaque:                                #Rey atacado:
+        if not tiene_movimientos:                   #- Sin movimientos: jaque mate; gana el rival.
             print("Jaque mate.")
             if color == "blanca":
                 print("Ganan las negras.")
             else:
                 print("Ganan las blancas.")
             return True
-        print("Jaque a las " + color + "s.")       #- Si puede defenderse, la partida continúa, pero se avisa del jaque.
+        print("Jaque a las " + color + "s.")        #- Si puede defenderse, la partida continúa, pero se avisa del jaque.
 
-    elif not tiene_movimientos:                             #Sin jaque y sin movimientos legales: rey ahogado, que son tablas.
+    elif not tiene_movimientos:                 #Sin jaque y sin movimientos legales: rey ahogado, que son tablas.
         if color == "blanca":
             print("¡Rey blanco ahogado!")
         else:
@@ -916,9 +911,56 @@ def comprobar_estado_partida(tablero: Tablero, color: str) -> bool:
     return False    #Si hay movimientos disponibles, la partida todavía no ha terminado.
 
 
+def procesar_turno(tablero: Tablero, color: str, historial: list[str], coronaciones: dict[int, str]) -> str:
+    """Procesa el resultado de un turno y devuelve el siguiente estado de la partida."""
+
+    #Se gestiona el turno del jugador y se obtiene el resultado de la acción realizada.
+    resultado: str = gestionar_turno(tablero, color, historial, coronaciones)
+
+    #Se construye el estado actual a partir del color del jugador.
+    estado_actual: str = "turno_" + color + "s"
+
+    # Se determina el color del jugador al que le correspondería el siguiente turno.
+    if color == "blanca":
+        color_siguiente: str = "negra"
+    else:
+        color_siguiente = "blanca"
+
+    # _____ Procesamiento del resultado del turno _____
+
+    # CASO 1: el jugador quiere salir de la partida.
+    if resultado == "salir":
+        return "fin_partida"
+
+    # CASO 2: el jugador quiere exportar el historial.
+    elif resultado == "exportar":
+        exportar_historial_csv(historial, "partida.csv")
+        print("________________________________")
+        print()
+        print("Historial exportado a partida.csv.")
+        print("________________________________")
+        print()
+
+    # CASO 3: el jugador ha realizado un movimiento válido.
+    elif resultado == "valido":
+
+        #Tras aplicar el movimiento, se comprueba la situación del jugador rival.
+        partida_terminada: bool = comprobar_estado_partida(tablero, color_siguiente)
+
+        #Si se detecta jaque mate, rey ahogado o tablas por falta de material, se devuelve el estado que finaliza la partida.
+        if partida_terminada:
+            return "fin_partida"
+
+        #Si la partida continúa, se devuelve el estado correspondiente al otro color.
+        return "turno_" + color_siguiente + "s"
+
+    #Si se ha exportado el historial o se ha rechazado el movimiento, se devuelve el estado actual para conservar el turno del jugador.
+    return estado_actual
+
+
 # __________ Bucle principal: máquina de estados __________
 
-"""El juego utiliza una máquina de estados que alterna los turnos y termina cuando se acaba la partida o se elige salir."""
+# El juego alterna los turnos hasta que termina la partida o se elige salir.
 
 def jugar_partida() -> None:
     """Gestiona los turnos y el final de la partida."""
@@ -982,69 +1024,31 @@ def jugar_partida() -> None:
 
     # _____ Recuperar el turno _____
 
-    estado: str = "turno_blancas"   #Las blancas empiezan.
+    estado: str = "turno_blancas"   #Las blancas siempre empiezan una partida nueva.
+
     if len(historial) % 2 != 0:     #Un historial impar indica que siguen las negras.
         estado = "turno_negras"
 
-    #El bucle continúa hasta detectar el final de la partida.
-    while estado != "fin_partida":
+    # _____ Máquina de estados _____
+
+    while estado != "fin_partida":       #El bucle continúa hasta que termina la partida o el jugador decide salir.
 
         # ________ Turno de las blancas ________
         if estado == "turno_blancas":
-            resultado: str = gestionar_turno(tablero, "blanca", historial, coronaciones)     #Muestra de quién es el turno y pide una orden.
-
-            if resultado == "salir":
-                estado = "fin_partida"
-
-            elif resultado == "exportar":
-                exportar_historial_csv(historial, "partida.csv")
-                print("________________________________")
-                print()
-                print("Historial exportado a partida.csv.")
-                print("________________________________")
-                print()
-                
-            elif resultado == "valido":    
-                partida_terminada: bool = comprobar_estado_partida(tablero, "negra")     #Movimiento válido obliga a comprobar la situación del rival.
-
-                if partida_terminada:
-                    estado = "fin_partida"
-                else: 
-                    estado = "turno_negras"     #Se cambia el estado a "turno_negras" después de un movimiento válido.
-
+            #Se procesa el turno de las blancas y se actualiza el estado según el resultado devuelto por la función.
+            estado = procesar_turno(tablero, "blanca", historial, coronaciones)
+        
         # ________ Turno de las negras ________
-        #La misma lógica se aplica a las negras.
-
         elif estado == "turno_negras":
-            resultado = gestionar_turno(tablero, "negra", historial, coronaciones)
-
-            if resultado == "salir":
-                estado = "fin_partida"
-
-            elif resultado == "exportar":
-                exportar_historial_csv(historial, "partida.csv")
-                print("________________________________")
-                print()
-                print("Historial exportado a partida.csv.")
-                print("________________________________")
-                print()
-
-            elif resultado == "valido":
-                partida_terminada = comprobar_estado_partida(tablero, "blanca")
-
-                if partida_terminada:
-                    estado = "fin_partida"
-                else:
-                    estado = "turno_blancas"
-
-        #Si gestionar_turno devuelve "invalido", no se entra en ninguna rama anterior: el estado no cambia y vuelve a jugar el mismo color.
-
+            #Se aplica el mismo procedimiento para las negras.
+            estado = procesar_turno(tablero, "negra", historial, coronaciones)
+        
     print()
     print("________________________________")
     print()
     print("Fin de la partida. ¡Hasta la próxima!")      #Mensaje impreso al acabar la partida.
     print()
-
+        
 #La partida comienza cuando se ejecuta directamente el archivo Python.
 if __name__ == "__main__":
     jugar_partida()
