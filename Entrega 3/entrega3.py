@@ -27,8 +27,15 @@ CASILLA_VACIA: str = "·"            #Símbolo que representa una casilla vacía
 # ________ Representación de una casilla ________
 
 def convertir_casilla(casilla: str) -> tuple[int, int]:
-    """Convierte una casilla "letra número" en una tupla (fila, columna)."""
+    """Convierte una casilla "letra número" en una tupla (fila, columna).
+    Lanza ValueError si la casilla no es válida."""
 
+    casilla = casilla.strip().lower()   #Permite aceptar mayúsculas y espacios sobrantes.
+
+    #Validación de la casilla antes de conventirla a coordenadas.
+    if not es_casilla_valida(casilla):
+        raise ValueError("Casilla no válida: " + casilla)   #Interrumpe función y lanza una excepción indicando el motivo del error.
+    
     fila: int = int(casilla[1]) - 1     #Se resta 1 al número de la casilla para adaptar la numeración del ajedrez (1-8) a los índices internos (0-7).
     columna: int = LETRAS_VALIDAS.index(casilla[0])     #index() busca la letra y devuelve su posición dentro de LETRAS_VALIDAS (0-7).
 
@@ -52,8 +59,9 @@ def es_casilla_valida(casilla: str) -> bool:
 
 # ________ Formato de un movimiento ________
 
-def procesar_movimiento(texto: str) -> tuple[str, str] | None:
-    """Limpia y comprueba la validez del formato de un movimiento introducido."""
+def procesar_movimiento(texto: str) -> tuple[str, str]:
+    """Limpia y comprueba la validez del formato de un movimiento introducido.
+    Lanza ValueError si el formato o alguna de las casillas no son válidos."""
 
     #Con el texto introducido:
     movimiento: str = texto.strip().lower()   #strip() quita espacios al principio y al final; lower() admite letras mayúsculas.
@@ -61,14 +69,19 @@ def procesar_movimiento(texto: str) -> tuple[str, str] | None:
 
     #El movimiento debe contener exactamente dos partes (origen y destino).
     if len(partes) != 2:    
-        return None         #None indica que el formato no es válido.
+        raise ValueError("Formato no válido. Escribe origen y destino, por ejemplo: e2 e4.")    #Lanza una excepción si el movimiento no contiene dos partes.
 
     #Se comprueba por separado que origen y destino sean casillas existentes.
     origen: str = partes[0]
     destino: str = partes[1]
 
-    if not es_casilla_valida(origen) or not es_casilla_valida(destino):
-        return None
+    #Lanza una excepción indicando que la casilla de origen no existe en el tablero:
+    if not es_casilla_valida(origen):
+        raise ValueError("Casilla de origen no válida. Comprueba que esté dentro del tablero.")
+
+    #Lanza una excepción indicando que la casilla de destino no existe en el tablero:   
+    if not es_casilla_valida(destino):
+        raise ValueError("Casilla de destino no válida. Comprueba que esté dentro del tablero.")
 
     #Se devuelven las dos casillas ya normalizadas.
     return origen, destino
@@ -399,14 +412,12 @@ class Tablero:
         return True
 
 
-    def validar_movimiento(self, texto: str, color_turno: str) -> str:
-        """Comprueba si un movimiento es válido para el jugador al que le corresponde el turno y explica el primer motivo de rechazo."""
+    def validar_movimiento(self, texto: str, color_turno: str) -> None:
+        """Comprueba si un movimiento es válido para el jugador al que le corresponde el turno y explica el primer motivo de rechazo.
+        Lanza ValueError indicando el primer motivo de rechazo si el movimiento no es válido."""
 
         # 1. Comprobación del formato:
-        movimiento: tuple[str, str] | None = procesar_movimiento(texto)
-
-        if movimiento is None:
-            return "Formato no válido. Escribe origen y destino, por ejemplo: e2 e4."
+        movimiento: tuple[str, str] = procesar_movimiento(texto)    #Si el formato no es válido, procesar_movimiento lanza una excepción ValueError.
 
             #Separamos las dos casillas que devuelve procesar_movimiento().
         casilla_origen: str = movimiento[0]
@@ -417,41 +428,42 @@ class Tablero:
 
         # 2. Comprobación de origen y destino iguales:
         if origen == destino:
-            return "El origen y el destino son iguales. La pieza no se mueve."
+            raise ValueError ("El origen y el destino son iguales. La pieza no se mueve.")
 
         # 3. Comprobación de que hay una pieza en el origen:
         pieza_origen: Pieza | None = self.obtener_pieza(origen)     #Consulta de pieza en el origen.
 
         if pieza_origen is None:
-            return "No hay ninguna pieza en la casilla de origen."
+            raise ValueError("No hay ninguna pieza en la casilla de origen.")
 
-        # 4. Comprobación del color del turno:
-        if pieza_origen.color != color_turno:                               #Solo se permite mover piezas del jugador en turno.
-            return "No es tu turno, es el de las " + color_turno + "s."
+        # 4. Se rechaza el movimiento de una pieza del color contrario al turno:
+        if pieza_origen.color != color_turno:
+            raise ValueError("No es tu turno, es el de las " + color_turno + "s.")
 
         # 5. Comprobación de piezas que no se pueden capturar: del mismo color y rey.
         pieza_destino: Pieza | None = self.obtener_pieza(destino)   #Consulta de pieza en el destino.
 
         if pieza_destino is not None:
             if pieza_destino.color == color_turno:      #Si hay una, no puede ser del mismo color de las piezas en turno.
-                return "La casilla de destino está ocupada por una pieza propia."
+                raise ValueError("La casilla de destino está ocupada por una pieza propia.")
             if pieza_destino.nombre == "rey":           #Si hay una, no puede ser un rey (no se captura, es jaque mate y termina la partida).
-                return "No se puede capturar al rey."
+                raise ValueError("No se puede capturar al rey.")
 
-        # 6. Comprobación de las reglas de cada tipo de pieza:
+        # 6. Se rechaza el movimiento si no respeta las reglas de desplazamiento de la pieza:
 
-        movimiento_permitido: bool = pieza_origen.es_movimiento_valido(self, origen, destino)    #Se llama al método correspondiente al tipo de pieza.
+            #Se llama al método correspondiente al tipo de pieza.
+        movimiento_permitido: bool = pieza_origen.es_movimiento_valido(self, origen, destino)
 
         if not movimiento_permitido:
-            return "No es válido para esta pieza (" + pieza_origen.nombre + ")."
+            raise ValueError("No es válido para esta pieza (" + pieza_origen.nombre + ").")
 
         # 7. Comprobación de no dejar al rey propio en jaque.
 
         if self.deja_rey_en_jaque(origen, destino, color_turno):
-            return "Ese movimiento deja a tu propio rey en jaque."
+            raise ValueError("Ese movimiento deja a tu propio rey en jaque.")
 
-        #Una cadena vacía indica que no hay motivo para rechazar el movimiento.
-        return ""
+        #Si se superan todas las comprobaciones, el método termina sin lanzar ninguna excepción.
+        return 
 
     
     def buscar_rey(self, color: str) -> tuple[int, int] | None:
@@ -558,7 +570,7 @@ class Tablero:
     def tiene_movimientos_validos(self, color: str) -> bool:
         """Comprueba si existe algún movimiento legal para el color indicado."""
 
-        for fila in range(TAMANO_TABLERO):              #Recorre todas las casillas buscando piezas propias.
+        for fila in range(TAMANO_TABLERO):          #Recorre todas las casillas buscando piezas propias.
             for columna in range(TAMANO_TABLERO):
 
                 pieza: Pieza | None = self.casillas[fila][columna]
@@ -577,10 +589,12 @@ class Tablero:
                                 movimiento: str = (casilla_origen + " " + casilla_destino)
 
                                 #Se reutiliza el validador completo.
-                                motivo: str = self.validar_movimiento(movimiento, color)
-
-                                if motivo == "":
-                                    return True
+                                try:
+                                    self.validar_movimiento(movimiento, color)
+                                except ValueError:
+                                    pass            #Si el movimiento no es válido, se captura la excepción y se prueba el siguiente destino.
+                                else:
+                                    return True     #Si no se lanza ninguna excepción, existe al menos un movimiento legal.
 
         #Si ninguna combinación es válida, el jugador no puede mover.
         return False
@@ -744,15 +758,16 @@ def reconstruir_tablero(tablero: Tablero, movimientos: list[str], coronaciones: 
             color_siguiente = "blanca"
 
         #Cada movimiento debe respetar las reglas y el turno correspondiente.
-        if tablero.validar_movimiento(movimiento, color_turno) != "":
-            return "invalida"
+        try:
+            tablero.validar_movimiento(movimiento, color_turno)
+            casillas: tuple[str, str] = procesar_movimiento(movimiento)
 
-        casillas: tuple[str, str] | None = procesar_movimiento(movimiento)
-        if casillas is None:
-            return "invalida"
+            #Se convierten las casillas en coordenadas numéricas.
+            origen: tuple[int, int] = convertir_casilla(casillas[0])
+            destino: tuple[int, int] = convertir_casilla(casillas[1])
 
-        origen: tuple[int, int] = convertir_casilla(casillas[0])
-        destino: tuple[int, int] = convertir_casilla(casillas[1])
+        except ValueError:
+            return "invalida"    #Si algún movimiento del historial no es válido, se rechaza la partida guardada.
 
         #Se consulta la pieza que se va a mover.
         pieza: Pieza | None = tablero.obtener_pieza(origen)
@@ -811,21 +826,18 @@ def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], c
     # _____ Validación de movimiento introducido _____
 
     #Se comprueba el movimiento, teniendo en cuenta las reglas y el color del turno
-    motivo: str = tablero.validar_movimiento(texto, color_turno)
+    try:
+        tablero.validar_movimiento(texto, color_turno)
+        movimiento: tuple[str, str] = procesar_movimiento(texto)    #Se separan y normalizan las casillas.
 
-    #Si existe algún motivo de rechazo, se informa al jugador y se finaliza la función sin mover ninguna pieza.
+    #Si se lanza una excepción ValueError, se informa al jugador y se finaliza la función sin movimiento.
     #El jugador conservará su turno.
-    if motivo != "":
+    
+    except ValueError as error:
         print()
-        print("Movimiento rechazado:", motivo)   #Si existe algún motivo de rechazo, se informa al jugador
+        print("Movimiento rechazado:", error)
         print()
         return "invalido"
-
-    #Solo se continúa si la validación no ha encontrado errores.
-    movimiento: tuple[str, str] | None = procesar_movimiento(texto)     #Se separan y normalizan las casillas.
-    
-    if movimiento is None:
-        return "invalido"       #Si no se ha podido procesar el movimiento, se devuelve "invalido".
 
     #Se extraen las casillas de origen y destino de la tupla.
     casilla_origen: str = movimiento[0]
