@@ -1,5 +1,5 @@
 """
-Entrega 2 - Piezas que se mueven
+Entrega 3 - Cierre del proyecto
 
 Programa principal de una partida de ajedrez entre
 dos jugadores en la consola.
@@ -11,7 +11,6 @@ Retos opcionales implementados:
 - Coronación por elección (se guarda en coronaciones.txt).
 """
 
-import os       #Permite comprobar si existe el archivo de una partida guardada.
 import csv      #Permite exportar el historial de movimientos a un archivo CSV.
 
 # __________ Constantes del tablero __________
@@ -32,7 +31,7 @@ def convertir_casilla(casilla: str) -> tuple[int, int]:
 
     casilla = casilla.strip().lower()   #Permite aceptar mayúsculas y espacios sobrantes.
 
-    #Validación de la casilla antes de conventirla a coordenadas.
+    #Validación de la casilla antes de convertirla a coordenadas.
     if not es_casilla_valida(casilla):
         raise ValueError("Casilla no válida: " + casilla)   #Interrumpe función y lanza una excepción indicando el motivo del error.
     
@@ -231,7 +230,6 @@ class Peon(Pieza):
         #Cualquier otro desplazamiento queda descartado.
         return False
 
-
 def crear_pieza(color: str, nombre: str) -> Pieza:
     """Crea una pieza del tipo y color indicados."""
 
@@ -250,7 +248,6 @@ def crear_pieza(color: str, nombre: str) -> Pieza:
 
     #Si no corresponde a ninguno de los tipos anteriores, se crea un peón del color indicado.
     return Peon(color, "♙" if color == "blanca" else "♟", "peón")
-
 
 def es_coronacion(pieza: Pieza | None, destino: tuple[int, int]) -> bool:
     """Comprueba si un peón alcanza la última fila de su color."""
@@ -301,13 +298,11 @@ class Tablero:
             #Piezas principales blancas en la octava fila de la matriz (fila 1 del tablero).
             self.casillas[7][columna] = crear_pieza("blanca", nombres[columna])
 
-
     def obtener_pieza(self, casilla: tuple[int, int]) -> Pieza | None:
         """Devuelve la pieza situada en una casilla, o None si está vacía."""
 
         #Se accede a la casilla de la matriz y se devuelve su contenido.
         return self.casillas[TAMANO_TABLERO - 1 - casilla[0]][casilla[1]]
-
 
     def imprimir_tablero(self) -> None:
         """Muestra el tablero con sus coordenadas."""
@@ -328,7 +323,6 @@ class Tablero:
             print()     #Al terminar cada fila, se pasa a la línea siguiente.
 
         print()  #Línea en blanco después del tablero.
-
 
     def mover_pieza(self, origen: tuple[int, int], destino: tuple[int, int], eleccion: str = "dama") -> bool:
         """Aplica un movimiento ya validado, gestiona la captura y la coronación."""
@@ -368,7 +362,6 @@ class Tablero:
             print("¡El peón ha coronado a " + eleccion + "!")                                           #Se informa al jugador de la pieza en la que ha coronado el peón.
 
         return True     #Se devuelve True porque el movimiento se ha realizado correctamente.
-
 
     def camino_libre(self, origen: tuple[int, int], destino: tuple[int, int]) -> bool:
         """Comprueba si las casillas situadas entre el origen y el destino están vacías."""
@@ -411,7 +404,6 @@ class Tablero:
         #Si se llega al destino sin encontrar obstáculos, el camino está libre.
         return True
 
-
     def validar_movimiento(self, texto: str, color_turno: str) -> None:
         """Comprueba si un movimiento es válido para el jugador al que le corresponde el turno y explica el primer motivo de rechazo.
         Lanza ValueError indicando el primer motivo de rechazo si el movimiento no es válido."""
@@ -419,10 +411,10 @@ class Tablero:
         # 1. Comprobación del formato:
         movimiento: tuple[str, str] = procesar_movimiento(texto)    #Si el formato no es válido, procesar_movimiento lanza una excepción ValueError.
 
-            #Separamos las dos casillas que devuelve procesar_movimiento().
+        #Separamos las dos casillas que devuelve procesar_movimiento().
         casilla_origen: str = movimiento[0]
         casilla_destino: str = movimiento[1]
-            #Convertimos ambas casillas a coordenadas (fila, columna).
+        #Convertimos ambas casillas a coordenadas (fila, columna).
         origen: tuple[int, int] = convertir_casilla(casilla_origen)
         destino: tuple[int, int] = convertir_casilla(casilla_destino)
 
@@ -451,7 +443,7 @@ class Tablero:
 
         # 6. Se rechaza el movimiento si no respeta las reglas de desplazamiento de la pieza:
 
-            #Se llama al método correspondiente al tipo de pieza.
+        #Se llama al método correspondiente al tipo de pieza.
         movimiento_permitido: bool = pieza_origen.es_movimiento_valido(self, origen, destino)
 
         if not movimiento_permitido:
@@ -464,7 +456,6 @@ class Tablero:
 
         #Si se superan todas las comprobaciones, el método termina sin lanzar ninguna excepción.
         return 
-
     
     def buscar_rey(self, color: str) -> tuple[int, int] | None:
         """Busca el rey del color indicado y devuelve sus coordenadas."""
@@ -484,7 +475,6 @@ class Tablero:
 
         #Si se recorre el tablero sin encontrarlo, no hay posición.
         return None
-
 
     def casilla_atacada(self, casilla: tuple[int, int], color_atacante: str) -> bool:
         """Comprueba si alguna pieza del color indicado podría atacar cierta casilla."""
@@ -523,7 +513,6 @@ class Tablero:
 
         return False     #Si ninguna pieza puede llegar a esa casilla, no está atacada.
 
-
     def esta_en_jaque(self, color: str) -> bool:
         """Comprueba si el rey del color indicado está en jaque."""
 
@@ -540,7 +529,6 @@ class Tablero:
 
         #Si alguna pieza rival puede atacar esa casilla, hay jaque.
         return self.casilla_atacada(posicion_rey, color_atacante)
-
 
     def deja_rey_en_jaque(self, origen: tuple[int, int], destino: tuple[int, int], color: str) -> bool:
         """Simula un movimiento y comprueba si deja al rey propio en jaque."""
@@ -565,7 +553,6 @@ class Tablero:
         self.casillas[fila_destino][destino[1]] = pieza_destino
 
         return rey_en_jaque
-
 
     def tiene_movimientos_validos(self, color: str) -> bool:
         """Comprueba si existe algún movimiento legal para el color indicado."""
@@ -598,7 +585,6 @@ class Tablero:
        
         #Si ninguna combinación es válida, el jugador no puede mover.
         return False
-
 
     def tablas_falta_material(self) -> bool:
         """Comprueba si queda material suficiente para dar jaque mate."""
@@ -642,102 +628,145 @@ class Tablero:
 
 # __________ Partida: funciones __________
 
+def guardar_historial(movimientos: list[str], ruta: str) -> bool:
+    """Guarda la lista de movimientos en un fichero, uno por línea. Devuelve True si se guarda correctamente."""
 
-def guardar_historial(movimientos: list[str], ruta: str) -> None:
-    """Guarda la lista de movimientos en un fichero, uno por línea."""
+    #Se intenta abrir el fichero en modo escritura y guardar los movimientos del historial.
+    try:
+        with open(ruta, "w") as fichero:
+            for movimiento in movimientos:
+                fichero.write(movimiento + "\n")
 
-    with open(ruta, "w") as fichero:
-        for movimiento in movimientos:
-            fichero.write(movimiento + "\n")
+    #Si se produce un error de escritura, se informa al usuario sin interrumpir el programa.
+    except OSError as error:
+        print("No se pudo guardar el historial.", error)
+        return False
 
+    #Si no se ha producido ninguna excepción, el historial se ha guardado correctamente.
+    return True
 
 def cargar_historial(ruta: str) -> list[str]:
-    """Carga el historial de movimientos desde un fichero, si existe."""
+    """Carga el historial de movimientos desde un fichero. Devuelve una lista vacía si no existe."""
 
+    #Se inicializa una lista vacía para almacenar los movimientos recuperados.
     movimientos: list[str] = []
-    if os.path.exists(ruta):                #Solo se intenta leer el archivo si existe.
+
+    #Se intenta abrir el fichero en modo lectura sin comprobar previamente si existe.
+    try:
         with open(ruta, "r") as fichero:
             for linea in fichero:
-                movimiento: str = linea.strip()
+                movimiento: str = linea.strip()    #Se eliminan los espacios exteriores y el salto de línea.
+                #Se almacenan únicamente las líneas que contienen algún texto.
                 if movimiento != "":
                     movimientos.append(movimiento)  #append() añade directamente el movimiento a la lista existente.
 
-    return movimientos
+    #Si el fichero no existe, se captura la excepción y se informa al usuario.
+    except FileNotFoundError:
+        print("No hay partida guardada.")
 
+    #Se devuelve el historial recuperado o una lista vacía si el fichero no existe.
+    return movimientos    
 
-def guardar_coronaciones(coronaciones: dict[int, str], ruta: str) -> None:
-    """Guarda el número de movimiento y la pieza elegida en cada coronación."""
+def guardar_coronaciones(coronaciones: dict[int, str], ruta: str) -> bool:
+    """Guarda las elecciones de coronación. Devuelve True si se guardan correctamente."""
 
     #El diccionario contiene como clave el número del movimiento y como valor el nombre de la pieza elegida en la coronación.
 
-    #Se abre el archivo en modo escritura, sustituyendo su contenido anterior.
-    with open(ruta, "w") as fichero:
-        for numero in coronaciones:
-            fichero.write(str(numero) + " " + coronaciones[numero] + "\n")
+    #Se intenta abrir el fichero en modo escritura, sustituyendo su contenido anterior.
+    try:
+        with open(ruta, "w") as fichero:
+            for numero in coronaciones:
+                fichero.write(str(numero) + " " + coronaciones[numero] + "\n")
 
+    #Si se produce un error de escritura, se informa al usuario sin interrumpir el programa.
+    except OSError as error:
+        print("No se pudieron guardar las coronaciones.", error)
+        return False
 
-def cargar_coronaciones(ruta: str) -> dict[int, str] | None:
-    """Recupera las coronaciones guardadas y comprueba su formato."""
+    #Si no se ha producido ninguna excepción, las coronaciones se han guardado correctamente.
+    return True
+
+def cargar_coronaciones(ruta: str) -> dict[int, str]:
+    """Recupera las coronaciones guardadas. Lanza ValueError si su formato no es válido."""
 
     #Se inicializa un diccionario vacío para almacenar las coronaciones recuperadas.
     coronaciones: dict[int, str] = {}
 
-    if os.path.exists(ruta):                #Solo se intenta leer el archivo si existe.
+    #Se intenta abrir el fichero en modo lectura sin comprobar previamente si existe.
+    try:
         with open(ruta, "r") as fichero:
-            for linea in fichero:                                       #Se lee cada línea del archivo por separado.
-                partes: list[str] = linea.strip().lower().split()       #Se eliminan los espacios sobrantes, se convierte el texto a minúsculas y se separa en sus dos partes.
+            for linea in fichero:    #Se lee cada línea del archivo por separado.
+                partes: list[str] = linea.strip().lower().split()    #Se eliminan los espacios sobrantes, se convierte el texto a minúsculas y se separa en sus dos partes.
 
-            # _____ Validación de los datos guardados _____
+                # _____ Validación de los datos guardados _____
 
-                if len(partes) != 2:     # 1. Cada línea debe contener exactamente dos partes.
-                    return None
+                #1. Cada línea debe contener exactamente dos partes.
+                if len(partes) != 2:
+                    raise ValueError("Formato inválido: " + linea.strip() + ".")
 
                 #2. Se comprueba que la primera parte esté formada únicamente por dígitos.
-                #Se recorre cada carácter para comprobar que pertenece a los números del 0 al 9.
                 for caracter in partes[0]:
                     if caracter not in "0123456789":
-                        return None
+                        raise ValueError("Número de movimiento no válido: " + partes[0] + ".")
 
                 #Se obtienen los dos datos de la coronación.
                 numero: int = int(partes[0])
                 eleccion: str = partes[1]
 
-                # 3. Los movimientos se numeran desde 1 y no puede haber más de una coronación asociada al mismo movimiento.
-                if numero <= 0 or numero in coronaciones:
-                    return None
+                #3. No puede haber más de una coronación asociada a un movimiento.
+                if numero <= 0:
+                    raise ValueError("El número de movimiento debe ser positivo.")
 
-                if eleccion not in ("dama", "torre", "alfil", "caballo"):       # 4. La pieza elegida debe ser una de las cuatro permitidas.
-                    return None
+                if numero in coronaciones:
+                    raise ValueError("Coronación repetida en el movimiento " + str(numero) + ".")
+
+                #4. La pieza elegida debe ser una de las cuatro permitidas.
+                if eleccion not in ("dama", "torre", "alfil", "caballo"):
+                    raise ValueError("Pieza de coronación no válida: " + eleccion + ".")
 
                 #Una vez superadas las comprobaciones, se añade la coronación al diccionario.
                 coronaciones[numero] = eleccion
 
-    return coronaciones     #Se devuelve el diccionario con las coronaciones recuperadas.
+    #Si el fichero no existe, se conserva el diccionario vacío.
+    #La ausencia de este fichero no impide recuperar una partida sin coronaciones registradas.
+    except FileNotFoundError:
+        pass
 
+    #Se devuelve el diccionario con las coronaciones recuperadas.
+    return coronaciones
 
-def exportar_historial_csv(movimientos: list[str], ruta: str) -> None:
-    """Exporta el historial con número, turno, origen y destino de cada movimiento a CSV."""
+def exportar_historial_csv(movimientos: list[str], ruta: str) -> bool:
+    """Exporta el historial con número, turno, origen y destino de cada movimiento a CSV.
+    Devuelve True si la exportación se realiza correctamente."""
 
-    #Se abre el archivo CSV para en modo escritura. Si ya existe, se sustituye su contenido.
-    with open(ruta, "w", newline="") as fichero:                        #newline="" evita líneas vacías adicionales entre los movimientos.
-        escritor = csv.writer(fichero)                                  #Se prepara el archivo para escribir los datos organizados.
-        escritor.writerow(["numero", "turno", "origen", "destino"])     #Se escribe primera fila: cabecera con el nombre de las cuatro columnas.
+    #Se intenta abrir el archivo CSV en modo escritura. Si ya existe, se sustituye su contenido.
+    try:
+        with open(ruta, "w", newline="") as fichero:                        #newline="" evita líneas vacías adicionales entre los movimientos.
+            escritor = csv.writer(fichero)                                  #Se prepara el archivo para escribir los datos organizados.
+            escritor.writerow(["numero", "turno", "origen", "destino"])     #Se escribe primera fila: cabecera con el nombre de las cuatro columnas.
 
-        #Se recorre el historial para exportar cada movimiento en una fila diferente.
-        for indice in range(len(movimientos)):
-            numero: int = indice + 1            #Se suma 1 al índice para numerar los movimientos desde 1 y las listas desde 0.
-            if indice % 2 == 0:
-                turno: str = "blancas"          #Los impares corresponden a las blancas.
-            else:
-                turno: str = "negras"           #Los pares corresponden a las negras.
+            #Se recorre el historial para exportar cada movimiento en una fila diferente.
+            for indice in range(len(movimientos)):
+                numero: int = indice + 1            #Se suma 1 al índice para numerar los movimientos desde 1 y las listas desde 0.
+                if indice % 2 == 0:
+                    turno: str = "blancas"          #Los impares corresponden a las blancas.
+                else:
+                    turno = "negras"                #Los pares corresponden a las negras.
 
-            #Variables que guardan las casillas de origen y destino de cada movimiento.
-            origen: str
-            destino: str
+                #Variables que guardan las casillas de origen y destino de cada movimiento.
+                origen: str
+                destino: str
 
-            origen, destino = movimientos[indice].split()           #Se obtiene el movimiento del historial y se separa (.split()).
-            escritor.writerow([numero, turno, origen, destino])     #Se escribe una fila con los cuatro datos del movimiento.
+                origen, destino = movimientos[indice].split()           #Se obtiene el movimiento del historial y se separa (.split()).
+                escritor.writerow([numero, turno, origen, destino])     #Se escribe una fila con los cuatro datos del movimiento.
 
+    #Si se produce un error de escritura, se informa al usuario sin interrumpir el programa.
+    except OSError as error:
+        print("No se pudo exportar el historial.", error)
+        return False
+
+    #Si no se ha producido ninguna excepción, el historial se ha exportado correctamente.
+    return True
 
 def reconstruir_tablero(tablero: Tablero, movimientos: list[str], coronaciones: dict[int, str]) -> str:
     """Reproduce los movimientos guardados y comprueba si el historial es válido, inválido o la partida terminó."""
@@ -802,7 +831,6 @@ def reconstruir_tablero(tablero: Tablero, movimientos: list[str], coronaciones: 
 
     return "valida"
 
-
 def pedir_entrada(mensaje: str) -> str:
     """Solicita una entrada al usuario y devuelve 'salir' si se interrumpe."""
 
@@ -817,7 +845,6 @@ def pedir_entrada(mensaje: str) -> str:
 
         #Se transforma la interrupción en la orden "salir" para finalizar la partida de forma controlada.
         return "salir"
-
 
 def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], coronaciones: dict[int, str]) -> str:
     """Pide un movimiento y devuelve el resultado del turno."""
@@ -910,9 +937,8 @@ def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], c
     #Se indica que el movimiento se ha realizado correctamente, lo que permite avanzar de turno si la partida continúa.
     return "valido"
 
-
 def comprobar_estado_partida(tablero: Tablero, color: str) -> bool:
-    """Anuncia jaque, jaque mate o rey ahogado y devuelve si terminó la partida."""
+    """Anuncia jaque, jaque mate, rey ahogado y tablas por falta de materialy devuelve si terminó la partida."""
 
     #Para distinguir los tres casos se comprueba si su rey está atacado y si dispone de algún movimiento legal.
     en_jaque: bool = tablero.esta_en_jaque(color)
@@ -944,7 +970,6 @@ def comprobar_estado_partida(tablero: Tablero, color: str) -> bool:
 
     return False    #Si hay movimientos disponibles, la partida todavía no ha terminado.
 
-
 def procesar_turno(tablero: Tablero, color: str, historial: list[str], coronaciones: dict[int, str]) -> str:
     """Procesa el resultado de un turno y devuelve el siguiente estado de la partida."""
 
@@ -974,12 +999,15 @@ def procesar_turno(tablero: Tablero, color: str, historial: list[str], coronacio
 
     # CASO 2: el jugador quiere exportar el historial.
     elif resultado == "exportar":
-        exportar_historial_csv(historial, "partida.csv")
-        print("________________________________")
-        print()
-        print("Historial exportado a partida.csv.")
-        print("________________________________")
-        print()
+        exportacion_correcta: bool = exportar_historial_csv(historial, "partida.csv")
+
+        #Solo se confirma la exportación si se ha realizado correctamente.
+        if exportacion_correcta:
+            print("________________________________")
+            print()
+            print("Historial exportado a partida.csv.")
+            print("________________________________")
+            print()
 
     # CASO 3: el jugador ha realizado un movimiento válido.
     elif resultado == "valido":
@@ -1014,45 +1042,61 @@ def jugar_partida() -> None:
     
     # _____ Elegir partida nueva o cargar una guardada _____
 
-    #Si hay una partida guardada, se ofrece recuperarla antes de empezar.
-    if os.path.exists("partida.txt"):
-        opcion: str = pedir_entrada("¿Quieres cargar una partida guardada? (s/n): ").strip().lower()
+    #Se intenta recuperar el historial de movimientos sin comprobar previamente si existe el fichero.
+    try:
+        movimientos_guardados: list[str] = cargar_historial("partida.txt")
 
-        #Si el usuario interrumpe la entrada:
-        if opcion == "salir":
-            print("Fin de la partida. ¡Hasta la próxima!")
-            return  #Interrumpe la ejecución de la función y, por tanto, finaliza el programa.
+        #Si el historial contiene movimientos, se ofrece recuperar la partida antes de empezar.
+        if len(movimientos_guardados) != 0:
+            opcion: str = pedir_entrada("¿Quieres cargar una partida guardada? (s/n): ").strip().lower()
 
-        if opcion == "s":
-            historial = cargar_historial("partida.txt")
+            #Si el usuario interrumpe la entrada, se finaliza el programa sin modificar la partida guardada.
+            if opcion == "salir":
+                print("Fin de la partida. ¡Hasta la próxima!")
+                return
 
-            #Se recuperan las elecciones realizadas en las coronaciones.
-            coronaciones_cargadas: dict[int, str] | None = cargar_coronaciones("coronaciones.txt")
+            if opcion == "s":
+                historial = movimientos_guardados
 
-            if coronaciones_cargadas is None:
-                resultado_carga: str = "invalida"
-            else:
-                coronaciones = coronaciones_cargadas
-                resultado_carga = reconstruir_tablero(tablero, historial, coronaciones)
+                #Se recuperan las elecciones realizadas en las coronaciones.
+                coronaciones = cargar_coronaciones("coronaciones.txt")
 
-            #Un historial ilegal o una partida finalizada no se continúa.
-            if resultado_carga == "invalida":
-                print()
-                print("El archivo guardado no es válido. Se inicia una partida nueva.")
-                tablero = Tablero()
-                historial = []
-                coronaciones = {}
+                #Se reconstruye el tablero reproduciendo los movimientos guardados.
+                resultado_carga: str = reconstruir_tablero(tablero, historial, coronaciones)
 
-            elif resultado_carga == "terminada":
-                print()
-                print("La partida guardada ya había terminado. Se inicia una partida nueva.")
-                tablero = Tablero()
-                historial = []
-                coronaciones = {}
+                #Si el historial contiene movimientos no válidos, se lanza una excepción.
+                if resultado_carga == "invalida":
+                    raise ValueError("El historial contiene movimientos o coronaciones no válidos.")
 
-            else:
-                print()
-                print("Partida cargada correctamente.")
+                #Una partida finalizada no se continúa.
+                elif resultado_carga == "terminada":
+                    print()
+                    print("La partida guardada ya había terminado. Se inicia una partida nueva.")
+                    tablero = Tablero()
+                    historial = []
+                    coronaciones = {}
+
+                else:
+                    print()
+                    print("Partida cargada correctamente.")
+
+    #Si los datos guardados no son válidos, se informa al usuario y se inicia una partida nueva.
+    except ValueError as error:
+        print()
+        print("El archivo guardado no es válido.", error)
+        print("Se inicia una partida nueva.")
+        tablero = Tablero()
+        historial = []
+        coronaciones = {}
+
+    #Si se produce un error durante la lectura de los ficheros, se inicia una partida nueva.
+    except OSError as error:
+        print()
+        print("No se pudo leer la partida guardada.", error)
+        print("Se inicia una partida nueva.")
+        tablero = Tablero()
+        historial = []
+        coronaciones = {}
 
     # _____ Mostrar tablero y mensaje de inicio _____
 
