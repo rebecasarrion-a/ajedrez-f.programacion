@@ -595,7 +595,7 @@ class Tablero:
                                     pass            #Si el movimiento no es válido, se captura la excepción y se prueba el siguiente destino.
                                 else:
                                     return True     #Si no se lanza ninguna excepción, existe al menos un movimiento legal.
-
+       
         #Si ninguna combinación es válida, el jugador no puede mover.
         return False
 
@@ -803,6 +803,22 @@ def reconstruir_tablero(tablero: Tablero, movimientos: list[str], coronaciones: 
     return "valida"
 
 
+def pedir_entrada(mensaje: str) -> str:
+    """Solicita una entrada al usuario y devuelve 'salir' si se interrumpe."""
+
+    #Se intenta leer la entrada introducida por el usuario.
+    try:
+        return input(mensaje)
+
+    #Se capturan las interrupciones del usuario mediante KeyboardInterrupt (Ctrl + C) o EOFError (Ctrl+Z+Enter).
+    except (EOFError, KeyboardInterrupt):
+        print()
+        print("Partida interrumpida.")
+
+        #Se transforma la interrupción en la orden "salir" para finalizar la partida de forma controlada.
+        return "salir"
+
+
 def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], coronaciones: dict[int, str]) -> str:
     """Pide un movimiento y devuelve el resultado del turno."""
 
@@ -813,7 +829,7 @@ def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], c
         print("Turno de las negras")
 
     #Se pide el movimiento o una orden especial.
-    texto: str = input("Introduce un movimiento (origen destino), 'exportar' o 'salir': ")
+    texto: str = pedir_entrada("Introduce un movimiento (origen destino), 'exportar' o 'salir': ")
 
     #Validación de ordenes especiales:
     orden: str = texto.strip().lower()      #Las órdenes especiales no consumen turno.
@@ -859,9 +875,14 @@ def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], c
         print("¡Coronación del peón!")  #Se anuncia la coronación.
 
         #Se pide una pieza hasta que la elección sea válida.
-        eleccion = input("Elige en qué pieza se convierte (dama, torre, alfil o caballo): ").strip().lower()    #Se eliminan los espacios exteriores y se convierte la respuesta a minúsculas.
+        eleccion = pedir_entrada("Elige en qué pieza se convierte (dama, torre, alfil o caballo): ").strip().lower()    #Se eliminan los espacios exteriores y se convierte la respuesta a minúsculas.
+        
         while eleccion not in ("dama", "torre", "alfil", "caballo"):
-            eleccion = input("Opción incorrecta. Vuelve a elegir: ").strip().lower()
+            #Si el usuario interrumpe la entrada, se finaliza el turno sin aplicar el movimiento ni registrar la coronación.
+            if eleccion == "salir":
+                return "salir"
+            #Si la pieza introducida no es válida, se vuelve a solicitar la elección.
+            eleccion = pedir_entrada("Pieza no válida. Elige dama, torre, alfil o caballo: ").strip().lower()
 
         #Se suma 1 al número de movimientos que ya contiene el historial.
         numero_movimiento: int = len(historial) + 1
@@ -888,6 +909,7 @@ def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], c
 
     #Se indica que el movimiento se ha realizado correctamente, lo que permite avanzar de turno si la partida continúa.
     return "valido"
+
 
 def comprobar_estado_partida(tablero: Tablero, color: str) -> bool:
     """Anuncia jaque, jaque mate o rey ahogado y devuelve si terminó la partida."""
@@ -940,8 +962,14 @@ def procesar_turno(tablero: Tablero, color: str, historial: list[str], coronacio
 
     # _____ Procesamiento del resultado del turno _____
 
-    # CASO 1: el jugador quiere salir de la partida.
+    # CASO 1: el jugador quiere salir de la partida o ha interrumpido la entrada.
     if resultado == "salir":
+
+        #Se guarda el historial de movimientos y las elecciones de coronación antes de finalizar la partida.
+        guardar_historial(historial, "partida.txt")
+        guardar_coronaciones(coronaciones, "coronaciones.txt")
+
+        #Se devuelve el estado que permite finalizar el bucle principal de forma controlada.
         return "fin_partida"
 
     # CASO 2: el jugador quiere exportar el historial.
@@ -987,9 +1015,13 @@ def jugar_partida() -> None:
     # _____ Elegir partida nueva o cargar una guardada _____
 
     #Si hay una partida guardada, se ofrece recuperarla antes de empezar.
-
     if os.path.exists("partida.txt"):
-        opcion: str = input("¿Quieres cargar una partida guardada? (s/n): ").strip().lower()
+        opcion: str = pedir_entrada("¿Quieres cargar una partida guardada? (s/n): ").strip().lower()
+
+        #Si el usuario interrumpe la entrada:
+        if opcion == "salir":
+            print("Fin de la partida. ¡Hasta la próxima!")
+            return  #Interrumpe la ejecución de la función y, por tanto, finaliza el programa.
 
         if opcion == "s":
             historial = cargar_historial("partida.txt")
