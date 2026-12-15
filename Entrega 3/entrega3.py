@@ -12,6 +12,7 @@ Retos opcionales implementados:
 """
 
 import csv      #Permite exportar el historial de movimientos a un archivo CSV.
+import matplotlib.pyplot as plt
 
 # __________ Constantes del tablero __________
 
@@ -324,7 +325,7 @@ class Tablero:
 
         print()  #Línea en blanco después del tablero.
 
-    def mover_pieza(self, origen: tuple[int, int], destino: tuple[int, int], eleccion: str = "dama") -> bool:
+    def mover_pieza(self, origen: tuple[int, int], destino: tuple[int, int], eleccion: str = "dama", anunciar_coronacion: bool = True) -> bool:
         """Aplica un movimiento ya validado, gestiona la captura y la coronación."""
 
         #Se separan las coordenadas para acceder a las casillas de la matriz.
@@ -357,9 +358,12 @@ class Tablero:
 
         # _____ Coronación del peón _____
 
-        if es_coronacion(pieza, destino):                                                               #Se comprueba si un peón ha alcanzado la última fila de su color.
-            self.casillas[fila_destino_tablero][columna_destino] = crear_pieza(pieza.color, eleccion)   #Se sustituye el peón por la nueva pieza elegida del mismo color.
-            print("¡El peón ha coronado a " + eleccion + "!")                                           #Se informa al jugador de la pieza en la que ha coronado el peón.
+        if es_coronacion(pieza, destino):
+            #Se sustituye el peón por la pieza elegida del mismo color.
+            self.casillas[fila_destino_tablero][columna_destino] = crear_pieza(pieza.color, eleccion)
+            #Solo se anuncia la coronación cuando corresponde mostrar el aviso al jugador.
+            if anunciar_coronacion:
+                print("¡El peón ha coronado a " + eleccion + "!")                                           #Se informa al jugador de la pieza en la que ha coronado el peón.
 
         return True     #Se devuelve True porque el movimiento se ha realizado correctamente.
 
@@ -831,6 +835,91 @@ def reconstruir_tablero(tablero: Tablero, movimientos: list[str], coronaciones: 
 
     return "valida"
 
+def contar_movimientos_por_pieza(movimientos: list[str], coronaciones: dict[int, str]) -> dict[str, int]:
+    """Cuenta los movimientos realizados por cada tipo de pieza."""
+
+    #Se crea un tablero nuevo para reproducir el historial sin modificar el tablero de la partida.
+    tablero: Tablero = Tablero()
+
+    #Se inicializa un diccionario vacío para almacenar el número de movimientos de cada tipo de pieza.
+    cuenta: dict[str, int] = {}
+
+    #Se recorren los movimientos del historial en el orden en que se realizaron.
+    for indice in range(len(movimientos)):
+        movimiento: str = movimientos[indice]
+
+        #Se separan las casillas de origen y destino y se convierten en coordenadas numéricas.
+        casillas: tuple[str, str] = procesar_movimiento(movimiento)
+        origen: tuple[int, int] = convertir_casilla(casillas[0])
+        destino: tuple[int, int] = convertir_casilla(casillas[1])
+
+        #Se consulta qué pieza ocupa la casilla de origen antes de realizar el movimiento.
+        pieza: Pieza | None = tablero.obtener_pieza(origen)
+
+        if pieza is None:
+            raise ValueError("No hay ninguna pieza en la casilla de origen.")
+
+        #Se incrementa en uno el número de movimientos del tipo de pieza correspondiente.
+        nombre: str = pieza.nombre
+        cuenta[nombre] = cuenta.get(nombre, 0) + 1
+
+        #Se recupera la elección de coronación, si existe.
+        eleccion: str = coronaciones.get(indice + 1, "dama")
+
+        #Se aplica el movimiento sobre el tablero nuevo para reproducir la partida.
+        tablero.mover_pieza(origen, destino, eleccion, False)
+
+    #Se devuelve el diccionario con el recuento de movimientos.
+    return cuenta
+
+def mostrar_estadisticas(movimientos: list[str], coronaciones: dict[int, str]) -> None:
+    """Muestra las estadísticas de la partida por consola y mediante un gráfico de barras."""
+
+    #Se calcula el número de movimientos realizados por cada color.
+    total: int = len(movimientos)
+    blancas: int = (total + 1) // 2
+    negras: int = total // 2
+
+    #Se obtiene el recuento de movimientos por cada tipo de pieza.
+    cuenta: dict[str, int] = contar_movimientos_por_pieza(movimientos, coronaciones)
+
+    # _____ Estadísticas por consola _____
+
+    print()
+    print("________________________________")
+    print()
+    print("ESTADÍSTICAS DE LA PARTIDA")
+    print()
+
+    print("Movimientos de las blancas:", blancas)
+    print("Movimientos de las negras:", negras)
+    print()
+
+    print("Movimientos por tipo de pieza:")
+
+    #Se recorre el diccionario para mostrar el recuento de cada tipo de pieza.
+    for nombre in cuenta:
+        print(nombre + ":", cuenta[nombre])
+
+    print("________________________________")
+    print()
+
+    # _____ Representación gráfica _____
+
+    #Se crea una figura con sus ejes.
+    figura, ejes = plt.subplots()
+
+    #Las claves del diccionario representan las piezas y los valores la altura de las barras.
+    ejes.bar(list(cuenta.keys()), list(cuenta.values()))
+
+    #Se añade el título del gráfico y las etiquetas de los ejes.
+    ejes.set_title("Movimientos por tipo de pieza")
+    ejes.set_xlabel("Tipo de pieza")
+    ejes.set_ylabel("Número de movimientos")
+
+    #Se muestra el gráfico.
+    plt.show()
+
 def pedir_entrada(mensaje: str) -> str:
     """Solicita una entrada al usuario y devuelve 'salir' si se interrumpe."""
 
@@ -856,7 +945,17 @@ def gestionar_turno(tablero: Tablero, color_turno: str,  historial: list[str], c
         print("Turno de las negras")
 
     #Se pide el movimiento o una orden especial.
-    texto: str = pedir_entrada("Introduce un movimiento (origen destino), 'exportar' o 'salir': ")
+    texto: str = pedir_entrada("Introduce un movimiento (origen destino), 'estadisticas', 'exportar' o 'salir': ")
+
+    #Validación de ordenes especiales:
+    orden: str = texto.strip().lower()      #Las órdenes especiales no consumen turno.
+
+    if orden == "salir":
+        return "salir"
+    if orden == "exportar":
+        return "exportar"
+    if orden == "estadisticas":
+        return "estadisticas"
 
     #Validación de ordenes especiales:
     orden: str = texto.strip().lower()      #Las órdenes especiales no consumen turno.
@@ -1009,7 +1108,11 @@ def procesar_turno(tablero: Tablero, color: str, historial: list[str], coronacio
             print("________________________________")
             print()
 
-    # CASO 3: el jugador ha realizado un movimiento válido.
+    # CASO 3: el jugador quiere consultar las estadísticas de la partida.
+    elif resultado == "estadisticas":
+        mostrar_estadisticas(historial, coronaciones)
+
+    # CASO 4: el jugador ha realizado un movimiento válido.
     elif resultado == "valido":
 
         #Tras aplicar el movimiento, se comprueba la situación del jugador rival.
@@ -1022,8 +1125,8 @@ def procesar_turno(tablero: Tablero, color: str, historial: list[str], coronacio
         #Si la partida continúa, se devuelve el estado correspondiente al otro color.
         return "turno_" + color_siguiente + "s"
 
-    #Si se ha exportado el historial o se ha rechazado el movimiento, se devuelve el estado actual para conservar el turno del jugador.
-    return estado_actual
+    #Si se ha exportado el historial, se han consultados las estadísticas o se ha rechazado el movimiento:
+    return estado_actual    #Se devuelve el estado actual para conservar el turno.
 
 
 # __________ Bucle principal: máquina de estados __________
