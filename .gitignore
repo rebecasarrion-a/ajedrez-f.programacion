@@ -3,3 +3,7 @@ venv/
 venv_antiguo/
 __pycache__/
 *.py[cod]
+partida.txt
+partida.csv
+coronaciones.txt
+.vscode/
