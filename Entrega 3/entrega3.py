@@ -28,7 +28,7 @@ TAMANO_TABLERO: int = 8             # El tablero tiene 8 filas y 8 columnas.
 LETRAS_VALIDAS: str = "abcdefgh"    # Letras de las columnas.
 NUMEROS_VALIDOS: str = "12345678"   # Números de las filas.
 CASILLA_VACIA: str = "·"
-PIEZAS_CORONACION: tuple[str, ...] = ("dama", "torre", "alfil", "caballo")
+PIEZAS_CORONACION: tuple[str, str, str, str] = ("dama", "torre", "alfil", "caballo")
 
 # __________ Constantes de los archivos __________
 
@@ -48,7 +48,7 @@ def convertir_casilla(casilla: str) -> tuple[int, int]:
     casilla = casilla.strip().lower()   # Permite aceptar mayúsculas y espacios sobrantes.
 
     if not es_casilla_valida(casilla):
-        raise ValueError("Casilla no válida: " + casilla)
+        raise ValueError("Casilla no válida " + casilla + ".")
 
     # Conversión de las casillas.
     fila: int = int(casilla[1]) - 1                     # De la numeración del ajedrez a índices internos (0-7).
@@ -75,7 +75,7 @@ def es_casilla_valida(casilla: str) -> bool:
 
 def procesar_movimiento(texto: str) -> tuple[str, str]:
     """Recibe el texto de un movimiento y devuelve una tupla con las casillas de origen y destino normalizadas.
-    Lanza ValueError si el formato o las casillas no son válidos."""
+    Lanza ValueError si el no es válido."""
 
     # Normalización y separación de las casillas del movimiento.
     movimiento: str = texto.strip().lower()   # strip() quita espacios al principio y al final; lower() admite mayúsculas.
@@ -84,15 +84,9 @@ def procesar_movimiento(texto: str) -> tuple[str, str]:
     if len(partes) != 2:
         raise ValueError("Formato no válido. Escribe origen y destino, por ejemplo: e2 e4.")
 
-    # Identificación y validación de las casillas de origen y destino.
+    # Identificación de las casillas de origen y destino.
     origen: str = partes[0]
     destino: str = partes[1]
-
-    if not es_casilla_valida(origen):
-        raise ValueError("Casilla de origen no válida. Comprueba que pertenezca al tablero.")
-
-    if not es_casilla_valida(destino):
-        raise ValueError("Casilla de destino no válida. Comprueba que pertenezca al tablero.")
 
     return origen, destino
 
@@ -430,7 +424,7 @@ class Tablero:
 
 
     def camino_libre(self, origen: tuple[int, int], destino: tuple[int, int]) -> bool:
-        """Devuelve True si el el desplazamiento es recto o diagonal y las casillas intermedias están libres."""
+        """Devuelve True si el desplazamiento es recto o diagonal y las casillas intermedias están libres."""
 
         # Comprobación del tipo de desplazamiento.
         if (origen[0] != destino[0] and origen[1] != destino[1] and abs(destino[0] - origen[0]) != abs(destino[1] - origen[1])):
@@ -610,7 +604,7 @@ class Tablero:
 
         rey_en_jaque: bool = self.esta_en_jaque(color)
 
-        # Se recupera la posición otiginal, independientemente del resultado.
+        # Se recupera la posición original, independientemente del resultado.
         self.casillas[fila_origen][origen[1]] = pieza_origen
         self.casillas[fila_destino][destino[1]] = pieza_destino
 
@@ -676,8 +670,8 @@ class Tablero:
 
         # CASO 3: solo quedan reyes y alfiles en casillas del mismo color.
         if len(colores_casillas_alfiles) == len(piezas_restantes):
-            # Un único valor en el conjunto lo indica.
-            if len(set(colores_casillas_alfiles)) == 1:
+            # Si falta uno de los dos colores, todos los alfiles están en casillas del mismo color.
+            if 0 not in colores_casillas_alfiles or 1 not in colores_casillas_alfiles:
                 return True
 
         return False
@@ -1135,9 +1129,10 @@ def procesar_turno(
     # CASO 1: Finalización controlada con salida voluntaria o interrupción de la partida.
     if resultado == "salir":
 
-        # Se guardan los movimientos y las elecciones de coronación antes de finalizar la partida.
-        guardar_historial(historial, RUTA_PARTIDA)
-        guardar_coronaciones(coronaciones, RUTA_CORONACIONES)
+        # Solo se guarda si hay movimientos en el historial, para evitar sobrescribir una partida anterior con una partida vacía.
+        if len(historial) != 0:
+            guardar_historial(historial, RUTA_PARTIDA)
+            guardar_coronaciones(coronaciones, RUTA_CORONACIONES)
 
         return "fin_partida"
 
